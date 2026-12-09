@@ -227,7 +227,6 @@
         border-color: #E8A838;
       }
 
-      /* Bottom Vocabulary Controls (Mobile-Optimized) */
       #controls-bar {
         position: fixed;
         bottom: calc(14px + env(safe-area-inset-bottom));
@@ -287,7 +286,6 @@
         line-height: 1;
       }
 
-      /* Compact mobile adjustments for rooms with 5–7 buttons */
       @media (max-width: 480px) {
         .door-content {
           padding: 24px 18px;
@@ -398,6 +396,7 @@
           if (isPropPlaying) {
             btn.disabled = true;
           } else {
+            // Only already-completed buttons and the very next button in sequence are enabled
             btn.disabled = idx > unlockedCount;
           }
         });
@@ -423,33 +422,12 @@
           this.meshes = {};
           this.playedOnce = {};
 
-          const centerModelToTarget = (model) => {
-            if (!model) return;
-            model.position.set(0, 0, 0);
-            model.updateMatrixWorld(true);
-
-            const box = new THREE.Box3().setFromObject(model);
-            if (!box.isEmpty()) {
-              const center = new THREE.Vector3();
-              box.getCenter(center);
-
-              // Shift model in target space so its visual center aligns with (0, 0)
-              model.position.x -= center.x;
-              model.position.y -= center.y;
-              // model.position.z -= center.z;
-              model.updateMatrixWorld(true);
-            }
-          };
-
-          const setupModel = (model) => {
-            if (!model || this.mixer) return;
-            this.clips = model.animations || this.el.getObject3D('mesh')?.animations || [];
+          this.el.addEventListener('model-loaded', (e) => {
+            const model = e.detail.model;
+            this.clips = e.detail.model.animations || this.el.getObject3D('mesh').animations || [];
             this.mixer = new THREE.AnimationMixer(model);
 
             console.log('Loaded clips:', this.clips.map(c => c.name));
-
-            // Center using full bounds before hiding props
-            centerModelToTarget(model);
 
             // Hide all props initially until their buttons are pressed
             Object.entries(PROP_CONFIG).forEach(([key, cfg]) => {
@@ -461,22 +439,7 @@
                 console.warn(`Mesh not found in GLB: "${cfg.meshName}"`);
               }
             });
-          };
-
-          this.el.addEventListener('model-loaded', (e) => {
-            const loadedModel = e.detail.model || this.el.getObject3D('mesh');
-            setupModel(loadedModel);
           });
-
-          this.el.addEventListener('model-error', (e) => {
-            console.error('GLB model failed to load:', e.detail);
-          });
-
-          // Fallback in case model-loaded already fired before component init
-          const existingMesh = this.el.getObject3D('mesh');
-          if (existingMesh) {
-            setupModel(existingMesh);
-          }
         },
 
         tick: function (time, delta) {
@@ -680,6 +643,7 @@
           const renderer = sceneEl.renderer;
           const targetDpr = quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
           renderer.setPixelRatio(targetDpr);
+          renderer.setSize(window.innerWidth, window.innerHeight, false);
         }
 
         localStorage.setItem('tnt_gfx_quality', quality);
@@ -710,7 +674,6 @@
     <audio id="house-jingle" src="./audio/fairy-sparkle.mp3" preload="auto"></audio>
     <audio id="menu-door-audio" src="./audio/Opening-Door.wav" preload="auto"></audio>
 
-    <!-- Prop Speech Audio Files (in button order) -->
     <audio id="audio-bear" src="./audio/bear.mp3" preload="auto"></audio>
     <audio id="audio-clock" src="./audio/clock.mp3" preload="auto"></audio>
     <audio id="audio-kama" src="./audio/kama.mp3" preload="auto"></audio>
@@ -757,7 +720,7 @@
     <a-scene 
       mindar-image="imageTargetSrc: ./targets-room3.mind; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 10; missTolerance: 10;"
       color-space="sRGB" 
-      renderer="colorManagement: true, useLegacyLights: false" 
+      renderer="colorManagement: true, physicallyCorrectLights: true" 
       vr-mode-ui="enabled: false" 
       device-orientation-permission-ui="enabled: false">
 
