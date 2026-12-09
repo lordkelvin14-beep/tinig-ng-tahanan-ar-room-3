@@ -409,7 +409,7 @@
           overlay.classList.add('active');
         }
 
-        const jingle = document.querySelector('#fairy-sparkle');
+        const jingle = document.querySelector('#house-jingle');
         if (jingle) {
           jingle.currentTime = 0;
           jingle.play().catch(e => console.log("Jingle playback error:", e));
@@ -421,7 +421,7 @@
           this.mixer = null;
           this.clips = [];
           this.meshes = {};
-          this.playedOnce = {}; 
+          this.playedOnce = {};
           this.el.addEventListener('model-loaded', (e) => {
             const model = e.detail.model;
             this.clips = e.detail.model.animations || this.el.getObject3D('mesh').animations || [];
@@ -643,7 +643,6 @@
           const renderer = sceneEl.renderer;
           const targetDpr = quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
           renderer.setPixelRatio(targetDpr);
-          renderer.setSize(window.innerWidth, window.innerHeight, false);
         }
 
         localStorage.setItem('tnt_gfx_quality', quality);
@@ -719,9 +718,9 @@
 
     <!-- AR Scene -->
     <a-scene 
-      mindar-image="imageTargetSrc: ./targets-room3.mind; filterMinCF: 0.0001; filterBeta: 0.001; warmupTolerance: 10; missTolerance: 10;"
+      mindar-image="imageTargetSrc: ./targets-room3.mind; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 10; missTolerance: 10;"
       color-space="sRGB" 
-      renderer="colorManagement: true, physicallyCorrectLights: true" 
+      renderer="colorManagement: true, useLegacyLights: false" 
       vr-mode-ui="enabled: false" 
       device-orientation-permission-ui="enabled: false">
 
@@ -735,7 +734,7 @@
       <a-entity mindar-image-target="targetIndex: 0">
         <a-gltf-model 
           id="room-model"
-          src="./room-3 bedroom.glb" 
+          src="./room-3-bedroom.glb" 
           position="0 0 0" 
           scale="0.2 0.2 0.2" 
           rotation="90 0 0"
