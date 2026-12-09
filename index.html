@@ -718,7 +718,7 @@
 
     <!-- AR Scene -->
     <a-scene 
-      mindar-image="imageTargetSrc: ./targets-room3.mind; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 10; missTolerance: 10;"
+      mindar-image="imageTargetSrc: ./targets-room3.mind; filterMinCF: 0.0001; filterBeta: 0.001; warmupTolerance: 15; missTolerance: 15;"
       color-space="sRGB" 
       renderer="colorManagement: true, physicallyCorrectLights: true" 
       vr-mode-ui="enabled: false" 
@@ -735,7 +735,7 @@
         <a-gltf-model 
           id="room-model"
           src="./room-3 bedroom.glb" 
-          position="0.05 -0.05 0.1" 
+          position="-0.175 -0.225 0.100" 
           scale="0.2 0.2 0.2" 
           rotation="90 0 0"
           room-controller>
