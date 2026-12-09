@@ -422,9 +422,10 @@
           this.clips = [];
           this.meshes = {};
           this.playedOnce = {};
-          this.el.addEventListener('model-loaded', (e) => {
-            const model = e.detail.model;
-            this.clips = e.detail.model.animations || this.el.getObject3D('mesh').animations || [];
+
+          const setupModel = (model) => {
+            if (!model || this.mixer) return;
+            this.clips = model.animations || this.el.getObject3D('mesh')?.animations || [];
             this.mixer = new THREE.AnimationMixer(model);
 
             console.log('Loaded clips:', this.clips.map(c => c.name));
@@ -439,7 +440,22 @@
                 console.warn(`Mesh not found in GLB: "${cfg.meshName}"`);
               }
             });
+          };
+
+          this.el.addEventListener('model-loaded', (e) => {
+            const loadedModel = e.detail.model || this.el.getObject3D('mesh');
+            setupModel(loadedModel);
           });
+
+          this.el.addEventListener('model-error', (e) => {
+            console.error('GLB model failed to load:', e.detail);
+          });
+
+          // Fallback in case model-loaded already fired before component init
+          const existingMesh = this.el.getObject3D('mesh');
+          if (existingMesh) {
+            setupModel(existingMesh);
+          }
         },
 
         tick: function (time, delta) {
