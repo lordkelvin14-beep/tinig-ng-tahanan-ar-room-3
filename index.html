@@ -363,6 +363,51 @@
       let isPropPlaying = false;
       let unlockedCount = 0;
 
+      // Smooths rapid MindAR pose micro-jitter and clamps single-frame spikes
+      AFRAME.registerComponent('smooth-target', {
+        schema: {
+          factor: { type: 'number', default: 0.09 },
+          maxStep: { type: 'number', default: 0.06 }
+        },
+        init: function () {
+          this.initialized = false;
+          this.smoothPos = new THREE.Vector3();
+          this.smoothQuat = new THREE.Quaternion();
+          this.rawPos = new THREE.Vector3();
+          this.stepDelta = new THREE.Vector3();
+
+          this.el.addEventListener('targetFound', () => {
+            this.initialized = false;
+          });
+        },
+        tick: function () {
+          if (!this.el.object3D.visible) return;
+          const obj = this.el.object3D;
+
+          if (!this.initialized) {
+            this.smoothPos.copy(obj.position);
+            this.smoothQuat.copy(obj.quaternion);
+            this.initialized = true;
+            return;
+          }
+
+          // Clamp sudden single-frame position jumps caused by weak target features
+          this.rawPos.copy(obj.position);
+          this.stepDelta.subVectors(this.rawPos, this.smoothPos);
+          if (this.stepDelta.length() > this.data.maxStep) {
+            this.stepDelta.setLength(this.data.maxStep);
+            this.rawPos.copy(this.smoothPos).add(this.stepDelta);
+          }
+
+          const t = Math.min(Math.max(this.data.factor, 0.01), 1);
+          this.smoothPos.lerp(this.rawPos, t);
+          this.smoothQuat.slerp(obj.quaternion, t);
+
+          obj.position.copy(this.smoothPos);
+          obj.quaternion.copy(this.smoothQuat);
+        }
+      });
+
       function playButtonNote(key) {
         const freq = NOTE_FREQS[key] || 392.00;
         if (!audioCtx) {
@@ -396,7 +441,6 @@
           if (isPropPlaying) {
             btn.disabled = true;
           } else {
-            // Only already-completed buttons and the very next button in sequence are enabled
             btn.disabled = idx > unlockedCount;
           }
         });
@@ -429,7 +473,6 @@
 
             console.log('Loaded clips:', this.clips.map(c => c.name));
 
-            // Hide all props initially until their buttons are pressed
             Object.entries(PROP_CONFIG).forEach(([key, cfg]) => {
               const obj = model.getObjectByName(cfg.meshName);
               if (obj) {
@@ -471,7 +514,6 @@
             }
           };
 
-          // Play speech audio every time button is pressed
           const audioEl = document.querySelector(cfg.audioId);
           if (audioEl) {
             audioEl.currentTime = 0;
@@ -491,7 +533,6 @@
             audioDone = true;
           }
 
-          // Play animation ONLY once and hold on final frame (no looping, no replay)
           if (!this.playedOnce[key] && this.mixer) {
             const clip = THREE.AnimationClip.findByName(this.clips, cfg.clipName);
             if (clip) {
@@ -622,7 +663,6 @@
         }
       }
 
-      // Graphics Quality Controller ('high' vs 'low')
       let currentGfxQuality = localStorage.getItem('tnt_gfx_quality') || 'high';
 
       function applyGraphicsQuality(quality) {
@@ -670,7 +710,6 @@
   </head>
   
   <body style="margin: 0; overflow: hidden;">
-    <!-- Audio Assets -->
     <audio id="house-jingle" src="./audio/fairy-sparkle.mp3" preload="auto"></audio>
     <audio id="menu-door-audio" src="./audio/Opening-Door.wav" preload="auto"></audio>
 
@@ -680,7 +719,6 @@
     <audio id="audio-lamp" src="./audio/lamp.mp3" preload="auto"></audio>
     <audio id="audio-unan" src="./audio/unan.mp3" preload="auto"></audio>
 
-    <!-- Thematic Room Door Overlay -->
     <div id="door-overlay">
       <div class="door door-left"></div>
       <div class="door door-right"></div>
@@ -697,7 +735,6 @@
       </div>
     </div>
 
-    <!-- Victory Overlay -->
     <div id="victory-overlay" role="dialog" aria-modal="true" aria-label="Ang Galing Mo!">
       <img id="victory-graphic" src="./images/finish-screen.png" alt="Ang Galing Mo!" />
       <button id="play-again-btn" onclick="playAgain()">Play Again</button>
@@ -707,7 +744,6 @@
       <span class="btn-emoji"></span> Graphics: High
     </button>
 
-    <!-- Bottom HUD Buttons -->
     <div id="controls-bar">
       <button class="prop-btn" onclick="onPropButtonClick('bear', this)"><span class="btn-emoji">🧸</span> Bear</button>
       <button class="prop-btn" onclick="onPropButtonClick('clock', this)"><span class="btn-emoji">⏰</span> C-lock</button>
@@ -716,9 +752,8 @@
       <button class="prop-btn" onclick="onPropButtonClick('unan', this)"><span class="btn-emoji">🛌</span> U-nan</button>
     </div>
 
-    <!-- AR Scene -->
     <a-scene 
-      mindar-image="imageTargetSrc: ./targets-room3.mind; filterMinCF: 0.0001; filterBeta: 0.05; warmupTolerance: 15; missTolerance: 25;"
+      mindar-image="imageTargetSrc: ./targets-room3.mind; filterMinCF: 0.00005; filterBeta: 0.0005; warmupTolerance: 10; missTolerance: 20;"
       color-space="sRGB" 
       renderer="colorManagement: true, physicallyCorrectLights: true" 
       vr-mode-ui="enabled: false" 
@@ -731,11 +766,11 @@
         raycaster="far: 10000; objects: .clickable">
       </a-camera>
 
-      <a-entity mindar-image-target="targetIndex: 0">
+      <a-entity mindar-image-target="targetIndex: 0" smooth-target="factor: 0.09; maxStep: 0.06">
         <a-gltf-model 
           id="room-model"
           src="./room-3 bedroom.glb" 
-          position="-0.275 -0.325 0.100" 
+          position="-0.08 -0.10 0.05" 
           scale="0.2 0.2 0.2" 
           rotation="90 0 0"
           room-controller>
